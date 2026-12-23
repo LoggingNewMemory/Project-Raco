@@ -42,11 +42,25 @@ class GameAssistantService : Service() {
         createNotificationChannel()
         promoteToForeground()
         Handler(Looper.getMainLooper()).post {
-            gameSpaceOverlay = RacoGameAssistant(this)
+            gameSpaceOverlay = RacoGameAssistant(this).also {
+                try {
+                    it.preload()
+                } catch (e: Exception) {
+                    // Overlay permission may not be granted yet; show() will retry.
+                }
+            }
         }
     }
 
     override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
+        if (intent?.getStringExtra("action") == "hide") {
+            sharedPrefs.edit().remove("last_overlay_package").apply()
+            Handler(Looper.getMainLooper()).post {
+                gameSpaceOverlay?.hide()
+            }
+            return START_STICKY
+        }
+
         var pkg = intent?.getStringExtra("package") ?: ""
         if (intent == null) {
             // The system can restart a sticky service without the original intent.
@@ -59,7 +73,11 @@ class GameAssistantService : Service() {
                 if (gameSpaceOverlay == null) {
                     gameSpaceOverlay = RacoGameAssistant(this)
                 }
-                gameSpaceOverlay?.show(pkg)
+                try {
+                    gameSpaceOverlay?.show(pkg)
+                } catch (e: Exception) {
+                    // Overlay permission may not be granted yet.
+                }
             }
         }
         return START_STICKY
@@ -69,7 +87,7 @@ class GameAssistantService : Service() {
 
     override fun onDestroy() {
         super.onDestroy()
-        gameSpaceOverlay?.hide()
+        gameSpaceOverlay?.release()
     }
 
     private fun promoteToForeground() {

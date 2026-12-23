@@ -186,6 +186,106 @@ class RacoGameAssistant(private val context: Context) : LifecycleOwner, ViewMode
 
     val currentPackageState = mutableStateOf("")
 
+    /**
+     * Attach the overlay view ahead of time, hidden and non-interactive, so that
+     * show() only needs to flip visibility when a game starts.
+     */
+    fun preload() {
+        ensureOverlayView()
+    }
+
+    private fun ensureOverlayView() {
+        if (composeView != null) return
+
+        val view = ComposeView(overlayContext).apply {
+            setViewTreeLifecycleOwner(this@RacoGameAssistant)
+            setViewTreeViewModelStoreOwner(this@RacoGameAssistant)
+            setViewTreeSavedStateRegistryOwner(this@RacoGameAssistant)
+            
+            setContent {
+                MaterialTheme(colorScheme = darkColorScheme()) {
+                    GameSpaceContent(
+                        currentPackage = currentPackageState.value,
+                        isExpanded = isExpanded,
+                        onExpand = {
+                            composeView?.animate()?.alpha(0f)?.setDuration(150)?.withEndAction {
+                                isExpanded = true
+                                updateOverlayLayoutParams()
+                                composeView?.animate()?.alpha(1f)?.setDuration(150)?.start()
+                            }?.start()
+                        },
+                        onCollapse = {
+                            composeView?.animate()?.alpha(0f)?.setDuration(150)?.withEndAction {
+                                isExpanded = false
+                                updateOverlayLayoutParams()
+                                composeView?.animate()?.alpha(1f)?.setDuration(150)?.start()
+                            }?.start()
+                        },
+                        onCollapseWithAction = { action ->
+                            composeView?.animate()?.alpha(0f)?.setDuration(150)?.withEndAction {
+                                isExpanded = false
+                                updateOverlayLayoutParams()
+                                composeView?.animate()?.alpha(1f)?.setDuration(150)?.start()
+                                action()
+                            }?.start()
+                        },
+                        onDragStart = {
+                            val metrics = android.util.DisplayMetrics()
+                            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) {
+                                val displayManager = context.getSystemService(Context.DISPLAY_SERVICE) as android.hardware.display.DisplayManager
+                                displayManager.getDisplay(android.view.Display.DEFAULT_DISPLAY)?.getRealMetrics(metrics)
+                            } else {
+                                @Suppress("DEPRECATION")
+                                windowManager.defaultDisplay.getRealMetrics(metrics)
+                            }
+                            val buttonSizePx = (52 * metrics.density).toInt()
+                            cachedGameIconMaxX = Math.max(0, metrics.widthPixels - buttonSizePx)
+                            cachedGameIconMaxY = Math.max(0, metrics.heightPixels - buttonSizePx)
+                        },
+                        onDrag = { dx, dy ->
+                            buttonX += dx.toInt()
+                            buttonY += dy.toInt()
+                            
+                            buttonX = buttonX.coerceIn(0, cachedGameIconMaxX)
+                            buttonY = buttonY.coerceIn(0, cachedGameIconMaxY)
+
+                            params.x = buttonX
+                            params.y = buttonY
+                            windowManager.updateViewLayout(composeView, params)
+                            sharedPrefs.edit().putInt("overlay_x", buttonX).putInt("overlay_y", buttonY).apply()
+                        },
+                        context = context,
+                        selectedModeState = selectedModeState,
+                        isExecutingState = isExecutingState,
+                        executingModeState = executingModeState,
+                        isCrosshairActiveState = isCrosshairActiveState,
+                        onToggleCrosshair = { toggleCrosshair() },
+                        crosshairTypeState = crosshairTypeState,
+                        crosshairSizeState = crosshairSizeState,
+                        crosshairOpacityState = crosshairOpacityState,
+                        crosshairColorState = crosshairColorState,
+                        showCrosshairConfigState = showCrosshairConfigState,
+                        showInfoConfigState = showInfoConfigState,
+                        showAyundaConfigState = showAyundaConfigState,
+                        activeAyundaPresetState = activeAyundaPresetState,
+                        activeDndState = activeDndState,
+                        isInfoActiveState = isInfoActiveState,
+                        onToggleInfo = { toggleInfo() },
+                        sharedPrefs = sharedPrefs
+                    )
+                }
+            }
+        }
+
+        // Keep the overlay attached but invisible and non-interactive until a game starts.
+        view.alpha = 0f
+        params.flags = params.flags or WindowManager.LayoutParams.FLAG_NOT_TOUCHABLE
+        windowManager.addView(view, params)
+        composeView = view
+        lifecycleRegistry.handleLifecycleEvent(Lifecycle.Event.ON_START)
+        lifecycleRegistry.handleLifecycleEvent(Lifecycle.Event.ON_RESUME)
+    }
+
     fun show(packageName: String) {
         currentPackageState.value = packageName
         
@@ -263,91 +363,14 @@ class RacoGameAssistant(private val context: Context) : LifecycleOwner, ViewMode
             if (infoView != null) toggleInfo(false)
         }
 
-        if (composeView != null) return
+        ensureOverlayView()
 
-        composeView = ComposeView(overlayContext).apply {
-            setViewTreeLifecycleOwner(this@RacoGameAssistant)
-            setViewTreeViewModelStoreOwner(this@RacoGameAssistant)
-            setViewTreeSavedStateRegistryOwner(this@RacoGameAssistant)
-            
-            setContent {
-                MaterialTheme(colorScheme = darkColorScheme()) {
-                    GameSpaceContent(
-                        currentPackage = currentPackageState.value,
-                        isExpanded = isExpanded,
-                        onExpand = {
-                            composeView?.animate()?.alpha(0f)?.setDuration(150)?.withEndAction {
-                                isExpanded = true
-                                updateOverlayLayoutParams()
-                                composeView?.animate()?.alpha(1f)?.setDuration(150)?.start()
-                            }?.start()
-                        },
-                        onCollapse = {
-                            composeView?.animate()?.alpha(0f)?.setDuration(150)?.withEndAction {
-                                isExpanded = false
-                                updateOverlayLayoutParams()
-                                composeView?.animate()?.alpha(1f)?.setDuration(150)?.start()
-                            }?.start()
-                        },
-                        onCollapseWithAction = { action ->
-                            composeView?.animate()?.alpha(0f)?.setDuration(150)?.withEndAction {
-                                isExpanded = false
-                                updateOverlayLayoutParams()
-                                composeView?.animate()?.alpha(1f)?.setDuration(150)?.start()
-                                action()
-                            }?.start()
-                        },
-                        onDragStart = {
-                            val metrics = android.util.DisplayMetrics()
-                            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) {
-                                val displayManager = context.getSystemService(Context.DISPLAY_SERVICE) as android.hardware.display.DisplayManager
-                                displayManager.getDisplay(android.view.Display.DEFAULT_DISPLAY)?.getRealMetrics(metrics)
-                            } else {
-                                @Suppress("DEPRECATION")
-                                windowManager.defaultDisplay.getRealMetrics(metrics)
-                            }
-                            val buttonSizePx = (52 * metrics.density).toInt()
-                            cachedGameIconMaxX = Math.max(0, metrics.widthPixels - buttonSizePx)
-                            cachedGameIconMaxY = Math.max(0, metrics.heightPixels - buttonSizePx)
-                        },
-                        onDrag = { dx, dy ->
-                            buttonX += dx.toInt()
-                            buttonY += dy.toInt()
-                            
-                            buttonX = buttonX.coerceIn(0, cachedGameIconMaxX)
-                            buttonY = buttonY.coerceIn(0, cachedGameIconMaxY)
-
-                            params.x = buttonX
-                            params.y = buttonY
-                            windowManager.updateViewLayout(this, params)
-                            sharedPrefs.edit().putInt("overlay_x", buttonX).putInt("overlay_y", buttonY).apply()
-                        },
-                        context = context,
-                        selectedModeState = selectedModeState,
-                        isExecutingState = isExecutingState,
-                        executingModeState = executingModeState,
-                        isCrosshairActiveState = isCrosshairActiveState,
-                        onToggleCrosshair = { toggleCrosshair() },
-                        crosshairTypeState = crosshairTypeState,
-                        crosshairSizeState = crosshairSizeState,
-                        crosshairOpacityState = crosshairOpacityState,
-                        crosshairColorState = crosshairColorState,
-                        showCrosshairConfigState = showCrosshairConfigState,
-                        showInfoConfigState = showInfoConfigState,
-                        showAyundaConfigState = showAyundaConfigState,
-                        activeAyundaPresetState = activeAyundaPresetState,
-                        activeDndState = activeDndState,
-                        isInfoActiveState = isInfoActiveState,
-                        onToggleInfo = { toggleInfo() },
-                        sharedPrefs = sharedPrefs
-                    )
-                }
-            }
+        composeView?.let { view ->
+            view.animate().cancel()
+            view.alpha = 1f
+            params.flags = params.flags and WindowManager.LayoutParams.FLAG_NOT_TOUCHABLE.inv()
+            updateOverlayLayoutParams()
         }
-        
-        lifecycleRegistry.handleLifecycleEvent(Lifecycle.Event.ON_START)
-        lifecycleRegistry.handleLifecycleEvent(Lifecycle.Event.ON_RESUME)
-        windowManager.addView(composeView, params)
     }
 
     fun hide() {
@@ -371,12 +394,9 @@ class RacoGameAssistant(private val context: Context) : LifecycleOwner, ViewMode
             }?.start()
         }
         composeView?.let { view ->
-            composeView = null
-            view.animate().alpha(0f).setDuration(300).withEndAction {
-                lifecycleRegistry.handleLifecycleEvent(Lifecycle.Event.ON_PAUSE)
-                lifecycleRegistry.handleLifecycleEvent(Lifecycle.Event.ON_STOP)
-                if (view.parent != null) windowManager.removeView(view)
-            }.start()
+            view.animate().cancel()
+            view.alpha = 0f
+            params.flags = params.flags or WindowManager.LayoutParams.FLAG_NOT_TOUCHABLE
         }
         
         var combinedCmd = ""
@@ -417,6 +437,39 @@ class RacoGameAssistant(private val context: Context) : LifecycleOwner, ViewMode
         
         isExpanded = false
         updateOverlayLayoutParams()
+    }
+
+    /** Remove all overlay windows when the service is actually being destroyed. */
+    fun release() {
+        val crosshair = crosshairView
+        crosshairView = null
+        isCrosshairActiveState.value = false
+        if (crosshair?.parent != null) {
+            crosshair.animate().cancel()
+            windowManager.removeView(crosshair)
+        }
+
+        val info = infoView
+        infoView = null
+        infoWindowParams = null
+        infoWindowManager = null
+        try { displayManager.unregisterDisplayListener(infoDisplayListener) } catch (e: Exception) {}
+        isInfoActiveState.value = false
+        if (info?.parent != null) {
+            info.animate().cancel()
+            windowManager.removeView(info)
+        }
+
+        hide()
+
+        composeView?.let { view ->
+            composeView = null
+            view.animate().cancel()
+            if (view.parent != null) windowManager.removeView(view)
+            lifecycleRegistry.handleLifecycleEvent(Lifecycle.Event.ON_PAUSE)
+            lifecycleRegistry.handleLifecycleEvent(Lifecycle.Event.ON_STOP)
+            lifecycleRegistry.handleLifecycleEvent(Lifecycle.Event.ON_DESTROY)
+        }
     }
 
     private fun toggleCrosshair(forceState: Boolean? = null) {
