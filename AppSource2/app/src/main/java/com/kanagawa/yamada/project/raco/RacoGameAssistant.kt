@@ -74,14 +74,38 @@ import com.kanagawa.yamada.project.raco.GameTools.*
 
 @Suppress("DEPRECATION")
 class RacoGameAssistant(private val context: Context) : LifecycleOwner, ViewModelStoreOwner, SavedStateRegistryOwner {
-    private val windowManager = context.getSystemService(Context.WINDOW_SERVICE) as WindowManager
+    private val displayManager by lazy {
+        context.getSystemService(Context.DISPLAY_SERVICE) as android.hardware.display.DisplayManager
+    }
+
+    /**
+     * Overlay windows must be attached through a Context associated with a display.
+     * A Service context is a non-visual context, so create a dedicated window context
+     * for TYPE_APPLICATION_OVERLAY on Android 11+.
+     */
+    private fun createOverlayContext(): Context {
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) {
+            val display = displayManager.getDisplay(android.view.Display.DEFAULT_DISPLAY)
+            if (display != null) {
+                return context.createWindowContext(
+                    display,
+                    WindowManager.LayoutParams.TYPE_APPLICATION_OVERLAY,
+                    null
+                )
+            }
+        }
+        return context
+    }
+
+    private val overlayContext by lazy { createOverlayContext() }
+    private val windowManager by lazy {
+        overlayContext.getSystemService(Context.WINDOW_SERVICE) as WindowManager
+    }
     private var composeView: ComposeView? = null
     private var crosshairView: ComposeView? = null
     private var infoView: ComposeView? = null
     private var infoWindowParams: WindowManager.LayoutParams? = null
-    private val displayManager by lazy {
-        context.getSystemService(Context.DISPLAY_SERVICE) as android.hardware.display.DisplayManager
-    }
+    private var infoWindowManager: WindowManager? = null
     private val infoDisplayListener = object : android.hardware.display.DisplayManager.DisplayListener {
         override fun onDisplayAdded(displayId: Int) {}
         override fun onDisplayRemoved(displayId: Int) {}
@@ -241,7 +265,7 @@ class RacoGameAssistant(private val context: Context) : LifecycleOwner, ViewMode
 
         if (composeView != null) return
 
-        composeView = ComposeView(context).apply {
+        composeView = ComposeView(overlayContext).apply {
             setViewTreeLifecycleOwner(this@RacoGameAssistant)
             setViewTreeViewModelStoreOwner(this@RacoGameAssistant)
             setViewTreeSavedStateRegistryOwner(this@RacoGameAssistant)
@@ -339,6 +363,7 @@ class RacoGameAssistant(private val context: Context) : LifecycleOwner, ViewMode
             val view = infoView
             infoView = null
             infoWindowParams = null
+            infoWindowManager = null
             try { displayManager.unregisterDisplayListener(infoDisplayListener) } catch (e: Exception) {}
             isInfoActiveState.value = false
             view?.animate()?.alpha(0f)?.setDuration(300)?.withEndAction {
@@ -431,7 +456,8 @@ class RacoGameAssistant(private val context: Context) : LifecycleOwner, ViewMode
                     }
                 }
 
-                crosshairView = ComposeView(context).apply {
+                val crosshairContext = createOverlayContext()
+                crosshairView = ComposeView(crosshairContext).apply {
                     setViewTreeLifecycleOwner(this@RacoGameAssistant)
                     setViewTreeViewModelStoreOwner(this@RacoGameAssistant)
                     setViewTreeSavedStateRegistryOwner(this@RacoGameAssistant)
@@ -466,7 +492,9 @@ class RacoGameAssistant(private val context: Context) : LifecycleOwner, ViewMode
                         )
                     }
                 }
-                windowManager.addView(crosshairView, crosshairParams)
+                val crosshairWindowManager =
+                    crosshairContext.getSystemService(Context.WINDOW_SERVICE) as WindowManager
+                crosshairWindowManager.addView(crosshairView, crosshairParams)
             }
         }
     }
@@ -507,7 +535,7 @@ class RacoGameAssistant(private val context: Context) : LifecycleOwner, ViewMode
         if (newX != params.x || newY != params.y) {
             params.x = newX
             params.y = newY
-            windowManager.updateViewLayout(view, params)
+            (infoWindowManager ?: windowManager).updateViewLayout(view, params)
         }
         sharedPrefs.edit().putInt("info_x", newX).putInt("info_y", newY).apply()
     }
@@ -520,6 +548,7 @@ class RacoGameAssistant(private val context: Context) : LifecycleOwner, ViewMode
                 val view = infoView
                 infoView = null
                 infoWindowParams = null
+                infoWindowManager = null
                 try { displayManager.unregisterDisplayListener(infoDisplayListener) } catch (e: Exception) {}
                 isInfoActiveState.value = false
                 if (pkg.isNotEmpty()) sharedPrefs.edit().putBoolean("info_active_$pkg", false).apply()
@@ -559,7 +588,8 @@ class RacoGameAssistant(private val context: Context) : LifecycleOwner, ViewMode
                     }
                 }
 
-                infoView = ComposeView(context).apply {
+                val infoContext = createOverlayContext()
+                infoView = ComposeView(infoContext).apply {
                     setViewTreeLifecycleOwner(this@RacoGameAssistant)
                     setViewTreeViewModelStoreOwner(this@RacoGameAssistant)
                     setViewTreeSavedStateRegistryOwner(this@RacoGameAssistant)
@@ -603,7 +633,7 @@ class RacoGameAssistant(private val context: Context) : LifecycleOwner, ViewMode
                                     val newY = initialY + dy.toInt()
                                     infoParams.x = newX.coerceIn(0, maxX)
                                     infoParams.y = newY.coerceIn(0, maxY)
-                                    windowManager.updateViewLayout(view, infoParams)
+                                    (infoWindowManager ?: windowManager).updateViewLayout(view, infoParams)
                                 }
                                 true
                             }
@@ -636,7 +666,10 @@ class RacoGameAssistant(private val context: Context) : LifecycleOwner, ViewMode
                 }
                 val view = infoView
                 infoWindowParams = infoParams
-                windowManager.addView(view, infoParams)
+                val infoWm =
+                    infoContext.getSystemService(Context.WINDOW_SERVICE) as WindowManager
+                infoWindowManager = infoWm
+                infoWm.addView(view, infoParams)
                 displayManager.registerDisplayListener(infoDisplayListener, Handler(Looper.getMainLooper()))
                 view?.let { v -> v.post { applyInfoFraction(v, infoParams) } }
             }

@@ -18,34 +18,47 @@
 
 package com.kanagawa.yamada.project.raco
 
-import android.app.Service
-import android.content.Intent
-import android.os.IBinder
 import android.app.Notification
 import android.app.NotificationChannel
 import android.app.NotificationManager
+import android.app.Service
 import android.content.Context
+import android.content.Intent
+import android.content.pm.ServiceInfo
 import android.os.Build
 import android.os.Handler
+import android.os.IBinder
 import android.os.Looper
-import kotlinx.coroutines.CoroutineScope
-import kotlinx.coroutines.Dispatchers
-import kotlinx.coroutines.launch
 
 class GameAssistantService : Service() {
     private var gameSpaceOverlay: RacoGameAssistant? = null
 
+    private val sharedPrefs by lazy {
+        getSharedPreferences("raco_app_config", Context.MODE_PRIVATE)
+    }
+
     override fun onCreate() {
         super.onCreate()
+        createNotificationChannel()
+        promoteToForeground()
         Handler(Looper.getMainLooper()).post {
             gameSpaceOverlay = RacoGameAssistant(this)
         }
     }
 
     override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
-        val pkg = intent?.getStringExtra("package") ?: ""
+        var pkg = intent?.getStringExtra("package") ?: ""
+        if (intent == null) {
+            // The system can restart a sticky service without the original intent.
+            pkg = sharedPrefs.getString("last_overlay_package", "") ?: ""
+        } else if (pkg.isNotEmpty()) {
+            sharedPrefs.edit().putString("last_overlay_package", pkg).apply()
+        }
         if (pkg.isNotEmpty()) {
             Handler(Looper.getMainLooper()).post {
+                if (gameSpaceOverlay == null) {
+                    gameSpaceOverlay = RacoGameAssistant(this)
+                }
                 gameSpaceOverlay?.show(pkg)
             }
         }
@@ -57,5 +70,53 @@ class GameAssistantService : Service() {
     override fun onDestroy() {
         super.onDestroy()
         gameSpaceOverlay?.hide()
+    }
+
+    private fun promoteToForeground() {
+        val notification = buildNotification()
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.UPSIDE_DOWN_CAKE) {
+            startForeground(
+                NOTIFICATION_ID,
+                notification,
+                ServiceInfo.FOREGROUND_SERVICE_TYPE_SPECIAL_USE
+            )
+        } else {
+            startForeground(NOTIFICATION_ID, notification)
+        }
+    }
+
+    private fun buildNotification(): Notification {
+        val builder = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
+            Notification.Builder(this, CHANNEL_ID)
+        } else {
+            @Suppress("DEPRECATION")
+            Notification.Builder(this)
+        }
+        return builder
+            .setContentTitle("Project Raco Game Assistant")
+            .setContentText("In-game overlay is active")
+            .setSmallIcon(android.R.drawable.ic_menu_manage)
+            .setOngoing(true)
+            .build()
+    }
+
+    private fun createNotificationChannel() {
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
+            val channel = NotificationChannel(
+                CHANNEL_ID,
+                "Game Assistant",
+                NotificationManager.IMPORTANCE_LOW
+            ).apply {
+                description = "Keeps the Game Assistant overlay alive"
+                setShowBadge(false)
+            }
+            val manager = getSystemService(NotificationManager::class.java)
+            manager.createNotificationChannel(channel)
+        }
+    }
+
+    companion object {
+        private const val CHANNEL_ID = "raco_game_assistant"
+        private const val NOTIFICATION_ID = 1
     }
 }

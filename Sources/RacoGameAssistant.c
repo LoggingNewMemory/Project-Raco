@@ -150,7 +150,7 @@ void exec_performance(char *pkg) {
         
         // Tell Kotlin app to show overlay (if not Companion Mode)
         if (!is_companion_mode()) {
-            snprintf(cmd, sizeof(cmd), "cmd activity start-service --user current -e package \"%s\" com.kanagawa.yamada.project.raco/.GameAssistantService >/dev/null 2>&1", pkg);
+            snprintf(cmd, sizeof(cmd), "cmd activity start-foreground-service --user current -e package \"%s\" com.kanagawa.yamada.project.raco/.GameAssistantService >/dev/null 2>&1", pkg);
             system(cmd);
         }
         exit(0);
