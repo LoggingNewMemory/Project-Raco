@@ -163,7 +163,7 @@ void exec_balance(const char *pkg) {
         // Tell Kotlin app to hide overlay (if not Companion Mode)
         if (!is_companion_mode()) {
             char cmd[512];
-            snprintf(cmd, sizeof(cmd), "cmd activity start-foreground-service --user current -e action hide com.kanagawa.yamada.project.raco/.GameAssistantService >/dev/null 2>&1");
+            snprintf(cmd, sizeof(cmd), "am force-stop com.kanagawa.yamada.project.raco >/dev/null 2>&1");
             system(cmd);
         }
         
