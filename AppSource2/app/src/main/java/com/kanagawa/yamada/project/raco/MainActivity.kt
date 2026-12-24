@@ -23,7 +23,6 @@ import android.os.Bundle
 import android.content.Intent
 import android.view.WindowManager
 import androidx.appcompat.app.AppCompatActivity
-import androidx.activity.SystemBarStyle
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
 import androidx.compose.foundation.background
@@ -58,6 +57,7 @@ enum class ScreenState {
 class MainActivity : AppCompatActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
+        enableEdgeToEdge()
 
         // ── Auto Notch Detector / Full Screen Mode ──
         // Allow the app window to extend into the display cutout (notch) area.
@@ -66,18 +66,6 @@ class MainActivity : AppCompatActivity() {
             window.attributes.layoutInDisplayCutoutMode =
                 WindowManager.LayoutParams.LAYOUT_IN_DISPLAY_CUTOUT_MODE_SHORT_EDGES
         }
-
-        // ── System bar icons follow the app's dark-only UI ──
-        // The app content is always dark, even when the system is in light mode,
-        // so the status bar / navigation bar must always use light-colored icons/buttons.
-        enableEdgeToEdge(
-            statusBarStyle = SystemBarStyle.dark(android.graphics.Color.TRANSPARENT),
-            navigationBarStyle = SystemBarStyle.dark(android.graphics.Color.TRANSPARENT)
-        )
-
-        val windowInsetsController = WindowInsetsControllerCompat(window, window.decorView)
-        windowInsetsController.isAppearanceLightStatusBars = false
-        windowInsetsController.isAppearanceLightNavigationBars = false
 
         setContent {
             val context = androidx.compose.ui.platform.LocalContext.current
@@ -94,7 +82,7 @@ class MainActivity : AppCompatActivity() {
             var meshHue by remember { mutableFloatStateOf(sharedPrefs.getFloat("mesh_hue", 260f)) }
             var meshSat by remember { mutableFloatStateOf(sharedPrefs.getFloat("mesh_sat", 0.6f)) }
             var meshVal by remember { mutableFloatStateOf(sharedPrefs.getFloat("mesh_val", 0.96f)) }
-            var meshEnabled by remember { mutableStateOf(sharedPrefs.getBoolean("mesh_enabled", false)) }
+            var meshEnabled by remember { mutableStateOf(sharedPrefs.getBoolean("mesh_enabled", true)) }
             
             DisposableEffect(Unit) {
                 bgImagePath = sharedPrefs.getString("background_image_path", "") ?: ""
@@ -107,7 +95,7 @@ class MainActivity : AppCompatActivity() {
                 meshHue = sharedPrefs.getFloat("mesh_hue", 260f)
                 meshSat = sharedPrefs.getFloat("mesh_sat", 0.6f)
                 meshVal = sharedPrefs.getFloat("mesh_val", 0.96f)
-                meshEnabled = sharedPrefs.getBoolean("mesh_enabled", false)
+                meshEnabled = sharedPrefs.getBoolean("mesh_enabled", true)
                 
                 val listener = android.content.SharedPreferences.OnSharedPreferenceChangeListener { prefs, key ->
                     when (key) {
@@ -121,7 +109,7 @@ class MainActivity : AppCompatActivity() {
                         "mesh_hue" -> meshHue = prefs.getFloat(key, 260f)
                         "mesh_sat" -> meshSat = prefs.getFloat(key, 0.6f)
                         "mesh_val" -> meshVal = prefs.getFloat(key, 0.96f)
-                        "mesh_enabled" -> meshEnabled = prefs.getBoolean(key, false)
+                        "mesh_enabled" -> meshEnabled = prefs.getBoolean(key, true)
                     }
                 }
                 sharedPrefs.registerOnSharedPreferenceChangeListener(listener)

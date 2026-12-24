@@ -132,7 +132,7 @@ fun AppearanceScreen(onBack: () -> Unit) {
     var meshHue by remember { mutableFloatStateOf(260f) }
     var meshSat by remember { mutableFloatStateOf(0.6f) }
     var meshVal by remember { mutableFloatStateOf(0.96f) }
-    var meshEnabled by remember { mutableStateOf(false) }
+    var meshEnabled by remember { mutableStateOf(true) }
 
     val bannerCropLauncher = rememberLauncherForActivityResult(com.canhub.cropper.CropImageContract()) { result ->
         if (result.isSuccessful) {
@@ -226,7 +226,7 @@ fun AppearanceScreen(onBack: () -> Unit) {
             meshHue = sharedPrefs.getFloat("mesh_hue", 260f)
             meshSat = sharedPrefs.getFloat("mesh_sat", 0.6f)
             meshVal = sharedPrefs.getFloat("mesh_val", 0.96f)
-            meshEnabled = sharedPrefs.getBoolean("mesh_enabled", false)
+            meshEnabled = sharedPrefs.getBoolean("mesh_enabled", true)
             isLoading = false
         }
 
@@ -462,9 +462,9 @@ fun AppearanceScreen(onBack: () -> Unit) {
                                         value = meshVal,
                                         onHueChange = { 
                                             meshHue = it 
-                                            meshEnabled = false
+                                            meshEnabled = true
                                             context.getSharedPreferences("raco_app_config", Context.MODE_PRIVATE)
-                                                .edit().putFloat("mesh_hue", it).putBoolean("mesh_enabled", false).apply()
+                                                .edit().putFloat("mesh_hue", it).putBoolean("mesh_enabled", true).apply()
                                         }
                                     )
                                 }
@@ -488,13 +488,13 @@ fun AppearanceScreen(onBack: () -> Unit) {
                                                 meshHue = hue
                                                 meshSat = satVal.first
                                                 meshVal = satVal.second
-                                                meshEnabled = false
+                                                meshEnabled = true
                                                 context.getSharedPreferences("raco_app_config", Context.MODE_PRIVATE)
                                                     .edit()
                                                     .putFloat("mesh_hue", hue)
                                                     .putFloat("mesh_sat", meshSat)
                                                     .putFloat("mesh_val", meshVal)
-                                                    .putBoolean("mesh_enabled", false)
+                                                    .putBoolean("mesh_enabled", true)
                                                     .apply()
                                             },
                                             modifier = Modifier.fillMaxWidth().height(36.dp),
@@ -544,13 +544,13 @@ fun AppearanceScreen(onBack: () -> Unit) {
                                     meshHue = 260f
                                     meshSat = 0.6f
                                     meshVal = 0.96f
-                                    meshEnabled = false
+                                    meshEnabled = true
                                     context.getSharedPreferences("raco_app_config", Context.MODE_PRIVATE)
                                         .edit()
                                         .putFloat("mesh_hue", 260f)
                                         .putFloat("mesh_sat", 0.6f)
                                         .putFloat("mesh_val", 0.96f)
-                                        .putBoolean("mesh_enabled", false)
+                                        .putBoolean("mesh_enabled", true)
                                         .apply()
                                 },
                                 modifier = Modifier.fillMaxWidth().height(48.dp),
