@@ -277,10 +277,10 @@ class RacoGameAssistant(private val context: Context) : LifecycleOwner, ViewMode
             }
         }
 
-        // Keep the prepared view detached until a game starts so the system does
-        // not report the app as "displaying over other apps" while idle.
+        // Keep the overlay attached but invisible and non-interactive until a game starts.
         view.alpha = 0f
         params.flags = params.flags or WindowManager.LayoutParams.FLAG_NOT_TOUCHABLE
+        windowManager.addView(view, params)
         composeView = view
         lifecycleRegistry.handleLifecycleEvent(Lifecycle.Event.ON_START)
         lifecycleRegistry.handleLifecycleEvent(Lifecycle.Event.ON_RESUME)
@@ -370,11 +370,6 @@ class RacoGameAssistant(private val context: Context) : LifecycleOwner, ViewMode
             view.alpha = 1f
             params.flags = params.flags and WindowManager.LayoutParams.FLAG_NOT_TOUCHABLE.inv()
             updateOverlayLayoutParams()
-            if (view.parent == null) {
-                windowManager.addView(view, params)
-            } else {
-                windowManager.updateViewLayout(view, params)
-            }
         }
     }
 
@@ -402,7 +397,6 @@ class RacoGameAssistant(private val context: Context) : LifecycleOwner, ViewMode
             view.animate().cancel()
             view.alpha = 0f
             params.flags = params.flags or WindowManager.LayoutParams.FLAG_NOT_TOUCHABLE
-            if (view.parent != null) windowManager.removeView(view)
         }
         
         var combinedCmd = ""
@@ -747,9 +741,7 @@ class RacoGameAssistant(private val context: Context) : LifecycleOwner, ViewMode
             params.x = buttonX
             params.y = buttonY
         }
-        composeView?.let { view ->
-            if (view.parent != null) windowManager.updateViewLayout(view, params)
-        }
+        composeView?.let { windowManager.updateViewLayout(it, params) }
     }
 }
 
