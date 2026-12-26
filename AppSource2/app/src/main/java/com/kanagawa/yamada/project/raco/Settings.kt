@@ -149,7 +149,6 @@ fun SettingsScreen(
     val categories = remember {
         mapOf(
             R.string.modules to listOf(
-                Triple("ANYA", R.string.anya_thermal, R.string.enable_anya_thermal_flowstate),
                 Triple("INCLUDE_KOBO", R.string.kobo_fast_charge, R.string.fast_charge_module),
                 Triple("INCLUDE_SANDEV", R.string.sandevistan_boot, R.string.make_init_boot_faster),
                 Triple("INCLUDE_ZETAMIN", R.string.zetamin, R.string.all_in_one_screen_tweaks)

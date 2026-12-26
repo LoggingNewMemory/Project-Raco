@@ -95,8 +95,7 @@ fun SystemScreen(onBack: () -> Unit) {
     val context = androidx.compose.ui.platform.LocalContext.current
 
     // State
-    var anyaThermalEnabled by remember { mutableStateOf(false) }
-    var anyaThermalGen2 by remember { mutableStateOf(false) }
+    var anyaThermalMode by remember { mutableIntStateOf(0) }
     var sandevIncluded by remember { mutableStateOf(false) }
     var sandevDurationText by remember { mutableStateOf("10") }
 
@@ -198,8 +197,7 @@ fun SystemScreen(onBack: () -> Unit) {
         val config = sysRunRoot("cat $SYS_CONFIG")
         fun parseFlag(key: String) = Regex("^$key[ \\t]+(\\d)", RegexOption.MULTILINE).find(config)?.groupValues?.getOrNull(1) == "1"
 
-        anyaThermalEnabled = parseFlag("ANYA")
-        anyaThermalGen2 = parseFlag("ANYA_GEN2")
+        anyaThermalMode = Regex("^ANYA[ \\t]+(\\d+)", RegexOption.MULTILINE).find(config)?.groupValues?.getOrNull(1)?.toIntOrNull()?.coerceIn(0, 2) ?: 0
         sandevIncluded = parseFlag("INCLUDE_SANDEV")
         sandevDurationText = Regex("^SANDEV_DUR[ \\t]+(\\d+)", RegexOption.MULTILINE).find(config)?.groupValues?.getOrNull(1) ?: "10"
 
@@ -257,7 +255,7 @@ fun SystemScreen(onBack: () -> Unit) {
                     Text(stringResource(R.string.anya_gen2_desc), style = MaterialTheme.typography.bodySmall)
                     Spacer(Modifier.height(16.dp))
 
-                    val activeAnya = if (anyaThermalGen2) 2 else if (anyaThermalEnabled) 1 else 0
+                    val activeAnya = anyaThermalMode
 
                     listOf(
                         stringResource(R.string.anya_disabled) to 0, 
@@ -268,22 +266,8 @@ fun SystemScreen(onBack: () -> Unit) {
                             onClick = {
                                 isBusyAnya = true
                                 scope.launch {
-                                    if (value == 1) {
-                                        sysWriteKey("ANYA", "1")
-                                        sysWriteKey("ANYA_GEN2", "0")
-                                        anyaThermalEnabled = true
-                                        anyaThermalGen2 = false
-                                    } else if (value == 2) {
-                                        sysWriteKey("ANYA", "0")
-                                        sysWriteKey("ANYA_GEN2", "1")
-                                        anyaThermalEnabled = false
-                                        anyaThermalGen2 = true
-                                    } else {
-                                        sysWriteKey("ANYA", "0")
-                                        sysWriteKey("ANYA_GEN2", "0")
-                                        anyaThermalEnabled = false
-                                        anyaThermalGen2 = false
-                                    }
+                                    sysWriteKey("ANYA", value.toString())
+                                    anyaThermalMode = value
                                     isBusyAnya = false
                                 }
                             },
